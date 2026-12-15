@@ -31,7 +31,7 @@
         d.innerHTML = `<div class="fs-card"><div class="fs-title">🎣 はじめに かんたん設定</div>
             <div class="fs-sub">あとから「設定」でいつでも変えられます。</div>
             <div class="fs-row"><span>文字の大きさ</span><div class="vol-seg adv-seg" id="fs-ts"></div></div>
-            <div class="fs-row"><span>音の大きさ</span><div class="vol-seg adv-seg" id="fs-vol"></div></div>
+            <div class="fs-row"><span>音の大きさ（BGM・効果音まとめて）</span><div class="fs-vol"><input type="range" class="vol-range" id="fs-vol-range" min="0" max="100" step="1" aria-label="音の大きさ"><span class="vol-num" id="fs-vol-num">80</span></div></div>
             <div class="fs-row"><span>むずかしさ</span><div class="vol-seg adv-seg" id="fs-diff"></div></div>
             <button class="btn fs-ok" type="button">はじめる！</button></div>`;
         (byId('game-container') || document.body).appendChild(d);
@@ -45,8 +45,12 @@
             Array.from(box.children).forEach(x => x.classList.toggle('on', x.dataset.v === String(cur)));
         };
         mk('fs-ts', [['small', '小'], ['normal', 'ふつう'], ['large', '大'], ['xl', '特大']], (v) => window.advSet({ ts: v }), get('ts') || 'normal');
-        const volNow = (typeof seLevel !== 'undefined') ? seLevel : 4;
-        mk('fs-vol', [[0, '🔇'], [2, '小'], [4, 'ふつう'], [5, '大']], (v) => { if (typeof setVolLevel === 'function') { setVolLevel('bgm', v); setVolLevel('se', v); } }, [0, 2, 4, 5].includes(volNow) ? volNow : 4);
+        const volNow = (typeof seLevel !== 'undefined') ? seLevel : 80;
+        const vr = byId('fs-vol-range'), vn = byId('fs-vol-num');
+        const showVol = (v) => { vr.style.setProperty('--p', v + '%'); vn.textContent = String(v); };
+        vr.value = String(volNow); showVol(volNow);
+        vr.addEventListener('input', () => { showVol(vr.value); if (typeof setVolLevel === 'function') { setVolLevel('bgm', vr.value, true); setVolLevel('se', vr.value, true); } });
+        vr.addEventListener('change', () => { if (typeof setVolLevel === 'function') { setVolLevel('bgm', vr.value, true); setVolLevel('se', vr.value, false); } });
         mk('fs-diff', [['easy', 'かんたん'], ['normal', 'ふつう'], ['hard', 'むずかしい']], (v) => { if (typeof setDifficulty === 'function') setDifficulty(v); }, (typeof diffKey === 'function') ? diffKey() : 'normal');
         d.querySelector('.fs-ok').onclick = () => { try { localStorage.setItem(FIRST_KEY, '1'); } catch (e) { } d.remove(); try { playSE('success'); } catch (e) { } };
     }
@@ -62,8 +66,8 @@
         const now = Date.now();
         if (now - last < 7 * DAY || now - asked < 7 * DAY) return;
         try { localStorage.setItem('osakana_backup_ask_at', String(now)); } catch (e) { }
-        gameConfirm((last ? '前回のバックアップから、7日以上たちました。' : 'まだバックアップをしていません。') + '\nブラウザのデータを消すと、セーブデータもなくなります。\nいま、バックアップコードをコピーしておきますか？', { yes: 'バックアップする', no: 'あとで' })
-            .then(ok => { if (ok && window.advBackupCopy) advBackupCopy(); });
+        gameConfirm((last ? '前回のバックアップから、7日以上たちました。' : 'まだバックアップをしていません。') + '\nブラウザのデータを消すと、セーブデータもなくなります。\nいま、セーブファイルを保存しておきますか？', { yes: 'バックアップする', no: 'あとで' })
+            .then(ok => { if (ok && window.advBackupFile) advBackupFile(); else if (ok && window.advBackupCopy) advBackupCopy(); });
     }
 
     /* ---------- ③ 新しいバージョンのおしらせ ---------- */

@@ -3,7 +3,7 @@
    ---------------------------------------------------
    ・Webの alert / confirm / prompt は使いません（音が途切れ、雰囲気が壊れるため）
      gameAlert(msg, opt) / gameConfirm(msg, opt) → Promise<boolean> / gamePrompt(msg, opt) → Promise<string|null>
-   ・音量はBGMとSEを別々に6段階（setVolLevel は script.js）
+   ・音量はBGMとSEを別々に0〜100のスライダー（setVolLevel は script.js）
    ・日付をタップ → いま遊べる季節イベントのお知らせ
    =================================================== */
 (function () {
@@ -78,14 +78,19 @@
             const box = document.getElementById('vol-' + k);
             if (!box) return;
             if (!box.children.length) {
-                for (let i = 0; i <= 5; i++) {
-                    const b = document.createElement('button');
-                    b.textContent = i === 0 ? '🔇' : String(i);
-                    b.onclick = () => setVolLevel(k, i);
-                    box.appendChild(b);
-                }
+                const r = document.createElement('input');
+                r.type = 'range'; r.min = '0'; r.max = '100'; r.step = '1'; r.className = 'vol-range';
+                r.setAttribute('aria-label', k === 'bgm' ? 'BGM音量' : 'SE音量');
+                const n = document.createElement('span'); n.className = 'vol-num';
+                // ドラッグ中は音量だけ変える。指をはなしたら、SEは確認音を鳴らす
+                r.addEventListener('input', () => setVolLevel(k, r.value, true));
+                r.addEventListener('change', () => setVolLevel(k, r.value, false));
+                box.appendChild(r); box.appendChild(n);
             }
-            Array.from(box.children).forEach((b, i) => b.classList.toggle('on', i === lv));
+            const r = box.querySelector('.vol-range'), n = box.querySelector('.vol-num');
+            if (String(r.value) !== String(lv)) r.value = String(lv);
+            r.style.setProperty('--p', lv + '%');
+            n.textContent = lv === 0 ? '🔇' : String(lv);
         });
     };
 

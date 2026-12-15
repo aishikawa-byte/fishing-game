@@ -14,7 +14,7 @@
    =================================================== */
 (function () {
     const KEY = 'osakana_adv';
-    const DEF = { ts: 'normal', px: 'auto', anim: true, shake: true, weather: true, assist: 'off', colorHelp: false, confirmBuy: true, backupRemind: true, saver: false };
+    const DEF = { ts: 'normal', px: 'auto', anim: true, shake: true, weather: true, assist: 'off', colorHelp: false, confirmBuy: true, backupRemind: true, saver: false, levelTap: false };
     const TS = { small: 0.9, normal: 1, large: 1.12, xl: 1.25 };
     let S = Object.assign({}, DEF);
     try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { }
@@ -131,16 +131,100 @@
         if (ok) void gameAlert('バックアップコードをコピーしました。\nメモ帳などにはりつけて、大切に保管してください。\n（別の端末で「コードから復元」すると、続きから遊べます）');
         else void gameAlert('自動でコピーできませんでした。\n下のコードを、長押しでコピーしてください。\n\n' + code, { scroll: true });
     };
-    window.advBackupRestore = async function () {
-        const t = await gamePrompt('バックアップコードをはりつけてください。', { placeholder: 'OSAKANA1:…' });
-        if (t == null || !String(t).trim()) return;
+    /* コード／ファイルの中身から復元（確認つき）。fromFile は表示する文言の切りかえ用 */
+    async function restoreFrom(text, fromFile) {
         let o;
-        try { o = dec(t); if (!o || o.v !== 1 || !o['retro_fishing_player_v1']) throw 0; JSON.parse(o['retro_fishing_player_v1']); } catch (e) { void gameAlert('コードが正しくないようです。\nコピーしたコードを、すべてはりつけたか確認してください。'); return; }
-        const ok = await gameConfirm('いまのセーブデータは、このコードの内容に置きかわります。\n本当に復元しますか？', { danger: true, yes: '復元する', no: 'やめる' });
+        try {
+            const t = String(text == null ? '' : text).trim();
+            o = (t.charAt(0) === '{') ? JSON.parse(t) : dec(t);
+            if (!o || o.v !== 1 || !o['retro_fishing_player_v1']) throw 0;
+            JSON.parse(o['retro_fishing_player_v1']);
+        } catch (e) {
+            void gameAlert(fromFile ? 'このファイルは、おさかなのセーブファイルではないようです。\n保存したファイルを選んだか、確認してください。' : 'コードが正しくないようです。\nコピーしたコードを、すべてはりつけたか確認してください。');
+            return;
+        }
+        let when = '';
+        try { if (o.t) when = '\n（保存した日: ' + new Date(o.t).toLocaleString('ja-JP') + '）'; } catch (e) { }
+        const ok = await gameConfirm((fromFile ? 'いまのセーブデータは、このファイルの内容に置きかわります。' : 'いまのセーブデータは、このコードの内容に置きかわります。') + when + '\n本当に復元しますか？', { danger: true, yes: '復元する', no: 'やめる' });
         if (!ok) return;
         KEYS.forEach(k => { if (o[k] != null) localStorage.setItem(k, o[k]); else localStorage.removeItem(k); });
         window.onbeforeunload = null;
         location.reload();
+    }
+    window.advBackupRestore = async function () {
+        const t = await gamePrompt('バックアップコードをはりつけてください。', { placeholder: 'OSAKANA1:…' });
+        if (t == null || !String(t).trim()) return;
+        return restoreFrom(t, false);
+    };
+
+    /* ---------- ファイルで保存・読みこみ（スマホ／パソコン両対応） ---------- */
+    function snapshotCode() {
+        try { if (typeof savePlayerData === 'function') savePlayerData(); } catch (e) { }
+        const o = { v: 1, t: Date.now() }; KEYS.forEach(k => { o[k] = localStorage.getItem(k); });
+        return enc(o);
+    }
+    function backupFileName() {
+        const d = new Date(), z = (n) => String(n).padStart(2, '0');
+        return 'osakana_save_' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '_' + z(d.getHours()) + z(d.getMinutes()) + '.txt';
+    }
+    function markBackedUp() {
+        try { localStorage.setItem('osakana_backup_at', String(Date.now())); } catch (e) { }
+        const bi = document.getElementById('adv-backup-info'); if (bi) bi.textContent = '前回: ' + window.advBackupInfo();
+    }
+    function downloadFile(name, text) {
+        const blob = new Blob([text], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = name; a.style.display = 'none';
+        document.body.appendChild(a); a.click();
+        setTimeout(() => { try { a.remove(); URL.revokeObjectURL(url); } catch (e) { } }, 4000);
+    }
+    window.advBackupFile = async function () {
+        const code = snapshotCode(), name = backupFileName();
+        // スマホ：共有メニュー（「ファイルに保存」やクラウドへ送れる）。パソコン：そのままダウンロード
+        let coarse = false;
+        try { coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches); } catch (e) { }
+        if (coarse && typeof File === 'function' && navigator.canShare && navigator.share) {
+            try {
+                const f = new File([code], name, { type: 'text/plain' });
+                if (navigator.canShare({ files: [f] })) {
+                    await navigator.share({ files: [f], title: 'おさかな セーブファイル' });
+                    markBackedUp();
+                    void gameAlert('セーブファイルを送りました。\n「ファイルに保存」などで、大切に保管してください。\n（復元するときは「ファイルから復元」でこのファイルを選びます）');
+                    return;
+                }
+            } catch (e) {
+                if (e && e.name === 'AbortError') return;   // 自分でやめた時は何も言わない
+            }
+        }
+        try {
+            downloadFile(name, code);
+            markBackedUp();
+            void gameAlert('セーブファイルを保存しました。\n' + name + '\n\nダウンロードの保存先を確認してください。\n（復元するときは「ファイルから復元」でこのファイルを選びます）');
+        } catch (e) {
+            void gameAlert('ファイルを作れませんでした。\n「コードをコピー」を使ってください。');
+        }
+    };
+    window.advBackupLoadFile = function () {
+        let inp = document.getElementById('adv-file-input');
+        if (!inp) {
+            inp = document.createElement('input');
+            inp.type = 'file'; inp.id = 'adv-file-input';
+            inp.accept = 'text/plain,.txt,.osakana,.json';
+            inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;';
+            inp.addEventListener('change', () => {
+                const f = inp.files && inp.files[0];
+                inp.value = '';
+                if (!f) return;
+                if (f.size > 20 * 1024 * 1024) { void gameAlert('ファイルが大きすぎます。セーブファイルを選んでください。'); return; }
+                const r = new FileReader();
+                r.onload = () => restoreFrom(String(r.result || ''), true);
+                r.onerror = () => { void gameAlert('ファイルを読みこめませんでした。'); };
+                r.readAsText(f);
+            });
+            document.body.appendChild(inp);
+        }
+        inp.click();
     };
 
     /* ---------- 画面（設定の「詳しい設定」） ---------- */
@@ -153,7 +237,8 @@
         { id: 'assist', label: '釣りの操作補助', opts: [['off', 'なし'], ['easy', 'すこし'], ['very', 'しっかり']], note: '釣りやミニゲームの判定がゆるくなります（むずかしさとは別です）。' },
         { id: 'colorHelp', label: '色混ぜの色名表示', opts: [[false, 'OFF'], [true, 'ON']], note: '色混ぜゲームで、色の名前も表示します。' },
         { id: 'confirmBuy', label: '高い買い物の確認', opts: [[true, 'ON'], [false, 'OFF']], note: '10,000G以上の買い物の前に確認します。' },
-        { id: 'backupRemind', label: 'バックアップのおすすめ', opts: [[true, 'ON'], [false, 'OFF']], note: '7日に1回、そっと声をかけます。' }
+        { id: 'backupRemind', label: 'バックアップのおすすめ', opts: [[true, 'ON'], [false, 'OFF']], note: '7日に1回、そっと声をかけます。' },
+        { id: 'levelTap', label: 'レベルアップ画面の早送り', opts: [[false, 'OFF'], [true, 'ON']], note: 'ONにすると、レベルアップの画面でどこをタップしても閉じて、すぐ次の釣りが始まります。じっくり読みたい人はOFFのままで。' }
     ];
     function seg(row) {
         const box = document.getElementById('adv-seg-' + row.id); if (!box) return;

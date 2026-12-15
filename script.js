@@ -46,7 +46,7 @@ const GACHA_SERIES_LIST = [
     { key: "ruins", title: "🏛️ 古代遺跡ガチャ", mapKey: "ruins", mapName: "🏛️ 古代遺跡エリア解放", rodKey: "ruins_rod", rodName: "🗿 古代の発掘竿", banner: "images/banner/banner_ruins.png", color: "#d2b48c" },
     { key: "poison", title: "☠️ 毒沼ガチャ", mapKey: "poison", mapName: "☠️ 毒沼エリア解放", rodKey: "poison_rod", rodName: "🧪 解毒の釣り竿", banner: "images/banner/banner_poison.png", color: "#a020f0" },
     { key: "milkyway", title: "🌌 天の川ガチャ", mapKey: "milkyway", mapName: "🌌 天の川エリア解放", rodKey: "galaxy_rod", rodName: "🌌 銀河の釣り竿", banner: "images/banner/banner_milkyway.png", color: "#1e90ff" },
-    { key: "eldorado", title: "🏆 黄金郷ガチャ", mapKey: "eldorado", mapName: "🏆 黄金郷エリア解放 (0.5%)", rodKey: "eldorado_rod", rodName: "🏆 エルドラドロッド", banner: "images/banner/banner_eldorado.png", color: "#ffd700" }
+    { key: "eldorado", title: "🏆 黄金郷ガチャ", mapKey: "eldorado", mapName: "🏆 黄金郷エリア解放", rodKey: "eldorado_rod", rodName: "🏆 エルドラドロッド", banner: "images/banner/banner_eldorado.png", color: "#ffd700" }
 ];
 
 let currentGachaIndex = 0;
@@ -704,6 +704,9 @@ function updateGachaSeriesUI() {
         };
     }
 
+    const note = document.querySelector('#ev-panel .ev-note');
+    if (note) { const rt = gachaRates(series); note.textContent = `※バナータップで拡大 ／ ハズレ（釣りゴミ等）確率: ${fmtRate(rt.trash)} ／ 30回連続ハズレで次は確定当たり`; }
+
     playWaterPlop();
 }
 
@@ -716,46 +719,91 @@ function closeGachaListModal() {
     document.getElementById('gacha-list-modal').style.display = "none";
 }
 
+/* ---------- ガチャの抽選テーブル（抽選と「景品をみる」の表示で、同じものを使う） ---------- */
+const GACHA_TRASH_PATHS = {
+    kan: "images/trash/trash_kan.png",
+    kutu: "images/trash/trash_kutu.png",
+    tire: "images/trash/trash_tire.png",
+    ryuuboku: "images/trash/trash_ryuuboku.png",
+    kire: "images/trash/trash_kire.png",
+    kaisou: "images/trash/trash_kaisou.png"
+};
+const GACHA_GOLD_PATHS = { gold30: "images/gold/gold_30.png", gold50: "images/gold/gold_50.png" };
+function buildGachaPool(series) {
+    const TRASH_PATHS = GACHA_TRASH_PATHS, GOLD_PATHS = GACHA_GOLD_PATHS;
+    return [
+        // エリア解放。黄金郷だけは出にくい（weight 0.5）。pool[0]=エリア、pool[1]=専用竿 の順は spinGacha が使う
+        { type: "map", key: series.mapKey, name: series.mapName, icon: MAP_DATA[series.mapKey].bg, weight: series.key === 'eldorado' ? 0.5 : 5.0 },
+        { type: "rod", key: series.rodKey, name: series.rodName, icon: ROD_DATA[series.rodKey].icon, weight: 3 },
+        { type: "rod", key: "dragon_rod", name: "🐉 龍神の竿", icon: "images/fishingrod/dragon_fishing_rod.png", weight: 1 },
+        { type: "net", key: "divine_net", name: "🔱 神獣の網", icon: "images/net/net_divine.png", weight: 1 },
+
+        { type: "trash", name: "🥫 空き缶 (30 G)", icon: TRASH_PATHS.kan, amount: 30, weight: 14.0 },
+        { type: "trash", name: "👞 長靴 (30 G)", icon: TRASH_PATHS.kutu, amount: 30, weight: 14.0 },
+        { type: "trash", name: "🛞 古タイヤ (60 G)", icon: TRASH_PATHS.tire, amount: 60, weight: 14.0 },
+        { type: "trash", name: "🪵 流木 (30 G)", icon: TRASH_PATHS.ryuuboku, amount: 30, weight: 14.0 },
+        { type: "trash", name: "🧹 ボロきれ (15 G)", icon: TRASH_PATHS.kire, amount: 15, weight: 14.0 },
+        { type: "trash", name: "🌿 ワカメ (30 G)", icon: TRASH_PATHS.kaisou, amount: 30, weight: 14.0 },
+
+        { type: "gold", amount: 150, name: "💰 150 Gold", icon: GOLD_PATHS.gold50, weight: 5.5 },
+        { type: "gold", amount: 100, name: "💰 100 Gold", icon: GOLD_PATHS.gold30, weight: 5.5 }
+    ];
+}
+/* 種類ごとの確率(%)。実際の抽選テーブルから計算するので、表記と中身がずれない */
+function gachaRates(series) {
+    const pool = buildGachaPool(series), total = pool.reduce((t, x) => t + x.weight, 0);
+    const pc = (w) => w / total * 100;
+    const sum = (f) => pool.filter(f).reduce((t, x) => t + x.weight, 0);
+    return { map: pc(pool[0].weight), rod: pc(pool[1].weight), dragon: pc(pool[2].weight), net: pc(pool[3].weight), trash: pc(sum(x => x.type === 'trash')), gold: pc(sum(x => x.type === 'gold')) };
+}
+function fmtRate(p) { return (Math.round(p * 10) / 10).toFixed(1).replace(/\.0$/, '.0') + '%'; }
+
 function renderGachaListModal() {
     const scrollArea = document.querySelector('#gacha-list-modal .gacha-list-scroll-area');
     if (!scrollArea) return;
 
-    const currentSeries = GACHA_SERIES_LIST[currentGachaIndex];
+    const cs = GACHA_SERIES_LIST[currentGachaIndex], r = gachaRates(cs), pool = buildGachaPool(cs);
+    const mapLabel = cs.mapName.replace(/\s*\(\d+(\.\d+)?%\)/, '');
+    const trashRows = pool.filter(x => x.type === 'trash').map(x => '・' + x.name).join('<br>');
+    const goldRows = pool.filter(x => x.type === 'gold').sort((a, b) => a.amount - b.amount).map(x => x.amount + ' G').join(' / ');
 
     scrollArea.innerHTML = `
         <div class="gacha-list-section">
-            <div class="gacha-list-sec-title" style="color:#ff66ff;">【限定解放エリア】(確率: 5%)</div>
+            <div class="gacha-list-sec-title" style="color:#ff66ff;">【限定解放エリア】(確率: ${fmtRate(r.map)})</div>
             <div class="gacha-list-item-group">
-                ・${currentSeries.mapName}
+                ・${mapLabel}
             </div>
         </div>
 
         <div class="gacha-list-section">
-            <div class="gacha-list-sec-title" style="color:#00ffcc;">【専用特化ツール / レア】(確率: 各 3%)</div>
+            <div class="gacha-list-sec-title" style="color:#00ffcc;">【専用特化ツール / レア】</div>
             <div class="gacha-list-item-group">
-                ・${currentSeries.rodName}<br>
-                ・🐉 龍神の竿 <span style="font-size:11px; color:#ffd700;">(超レア)</span><br>
-                ・🔱 神獣の網 <span style="font-size:11px; color:#ffd700;">(ネット超レア)</span>
+                ・${cs.rodName} <span style="font-size:11px; color:#cfe;">(確率: ${fmtRate(r.rod)})</span><br>
+                ・🐉 龍神の竿 <span style="font-size:11px; color:#ffd700;">(超レア ／ 確率: ${fmtRate(r.dragon)})</span><br>
+                ・🔱 神獣の網 <span style="font-size:11px; color:#ffd700;">(ネット超レア ／ 確率: ${fmtRate(r.net)})</span>
             </div>
         </div>
 
         <div class="gacha-list-section">
-            <div class="gacha-list-sec-title" style="color:#aaa;">【ハズレ（釣りゴミ）アイテム】(確率: 合計82%)</div>
+            <div class="gacha-list-sec-title" style="color:#aaa;">【ハズレ（釣りゴミ）アイテム】(確率: 合計${fmtRate(r.trash)})</div>
             <div class="gacha-list-item-group">
-                ・🥫 空き缶 (10 G)<br>
-                ・👞 長靴 (10 G)<br>
-                ・🛞 古タイヤ (20 G)<br>
-                ・🪵 流木 (10 G)<br>
-                ・🧹 ボロきれ (5 G)<br>
-                ・🌿 ワカメ (10 G)
+                ${trashRows}
             </div>
         </div>
 
         <div class="gacha-list-section">
-            <div class="gacha-list-sec-title" style="color:#ffd700;">【その他補填】(確率: 合計10%)</div>
+            <div class="gacha-list-sec-title" style="color:#ffd700;">【その他補填】(確率: 合計${fmtRate(r.gold)})</div>
             <div class="gacha-list-item-group">
-                ・💰 少額ゴールド (30 G / 50 G)<br>
+                ・💰 少額ゴールド (${goldRows})<br>
                 <span style="font-size:11px; color:#ccc;">※獲得済みの竿やエリアが重複した場合は150 Gが補填されます。</span>
+            </div>
+        </div>
+
+        <div class="gacha-list-section">
+            <div class="gacha-list-item-group" style="font-size:11px; color:#ccc;">
+                ※確率は、1回ごとの抽選の割合です（小数第1位まで）。<br>
+                ※レア（エリア・竿・網）が30回連続で出ないと、次は確定でレアです。<br>
+                ※10連は、レアが1つ以上確定です。
             </div>
         </div>
     `;
@@ -776,55 +824,9 @@ function spinGacha(count) {
     if (!playerData.unlockedGachaMaps) playerData.unlockedGachaMaps = [];
     if (!playerData.ownedNets) playerData.ownedNets = ["bug_net"];
 
-    const TRASH_PATHS = {
-        kan: "images/trash/trash_kan.png",
-        kutu: "images/trash/trash_kutu.png",
-        tire: "images/trash/trash_tire.png",
-        ryuuboku: "images/trash/trash_ryuuboku.png",
-        kire: "images/trash/trash_kire.png",
-        kaisou: "images/trash/trash_kaisou.png"
-    };
-
-    const GOLD_PATHS = {
-        gold30: "images/gold/gold_30.png",
-        gold50: "images/gold/gold_50.png"
-    };
-
     const currentSeries = GACHA_SERIES_LIST[currentGachaIndex];
-    const seriesMapWeight = currentSeries.key === 'eldorado' ? 0.5 : 5.0;
-
-    const seriesMap = { 
-        type: "map", 
-        key: currentSeries.mapKey, 
-        name: currentSeries.mapName, 
-        icon: MAP_DATA[currentSeries.mapKey].bg, 
-        weight: seriesMapWeight 
-    };
-    
-    const seriesRod = { 
-        type: "rod", 
-        key: currentSeries.rodKey, 
-        name: currentSeries.rodName, 
-        icon: ROD_DATA[currentSeries.rodKey].icon, 
-        weight: 3 
-    };
-
-    const pool = [
-        seriesMap,
-        seriesRod,
-        { type: "rod", key: "dragon_rod", name: "🐉 龍神の竿", icon: "images/fishingrod/dragon_fishing_rod.png", weight: 1 },
-        { type: "net", key: "divine_net", name: "🔱 神獣の網", icon: "images/net/net_divine.png", weight: 1 },
-
-        { type: "trash", name: "🥫 空き缶 (30 G)", icon: TRASH_PATHS.kan, amount: 30, weight: 14.0 },
-        { type: "trash", name: "👞 長靴 (30 G)", icon: TRASH_PATHS.kutu, amount: 30, weight: 14.0 },
-        { type: "trash", name: "🛞 古タイヤ (60 G)", icon: TRASH_PATHS.tire, amount: 60, weight: 14.0 },
-        { type: "trash", name: "🪵 流木 (30 G)", icon: TRASH_PATHS.ryuuboku, amount: 30, weight: 14.0 },
-        { type: "trash", name: "🧹 ボロきれ (15 G)", icon: TRASH_PATHS.kire, amount: 15, weight: 14.0 },
-        { type: "trash", name: "🌿 ワカメ (30 G)", icon: TRASH_PATHS.kaisou, amount: 30, weight: 14.0 },
-
-        { type: "gold", amount: 150, name: "💰 150 Gold", icon: GOLD_PATHS.gold50, weight: 5.5 },
-        { type: "gold", amount: 100, name: "💰 100 Gold", icon: GOLD_PATHS.gold30, weight: 5.5 }
-    ];
+    const pool = buildGachaPool(currentSeries);
+    const seriesMap = pool[0], seriesRod = pool[1];
 
     const totalWeight = pool.reduce((sum, item) => sum + item.weight, 0);
 
@@ -1721,12 +1723,30 @@ function showLevelUpModal(lvl, unlockedArea) {
         unlockText.style.display = "none";
     }
 
+    // 「レベルアップ画面の早送り」(詳しい設定) がONなら、ヒントを出す
+    const hint = document.getElementById('levelup-tap-hint');
+    if (hint) hint.style.display = levelTapOn() ? 'block' : 'none';
     modal.style.display = "flex";
 }
 
 function closeLevelUpModal() {
     document.getElementById('levelup-modal').style.display = "none";
 }
+
+/* ---------- レベルアップ画面：どこをタップしても閉じて、次の釣りを始める（詳しい設定でON/OFF。初期はOFF） ---------- */
+function levelTapOn() { try { return !!(window.advGet && window.advGet('levelTap') === true); } catch (e) { return false; } }
+(function () {
+    // 画面のどこをタップしても（ウィンドウの外側でも）、キャプチャ段階で受けて「閉じる＋次の釣り」を1回だけ行う
+    document.addEventListener('click', function (e) {
+        const modal = document.getElementById('levelup-modal');
+        if (!modal || modal.style.display !== 'flex' || !levelTapOn()) return;
+        if (e.target && e.target.closest && e.target.closest('#gd-overlay, #first-setup')) return;   // 確認ダイアログ等の操作は邪魔しない
+        e.stopImmediatePropagation(); e.preventDefault();
+        closeLevelUpModal();
+        // 同じタップが釣りの開始に重ならないよう、少しだけ間をあける
+        setTimeout(function () { if (gameState === 'READY') handleAction(); }, 120);
+    }, true);
+})();
 
 
 function closeResult() {
@@ -2375,8 +2395,8 @@ function updateTitleBackground() {
    ---------------------------------------------------
    ・新ステージ／生き物／道具の追加は addons.js を編集してください
    =================================================== */
-const APP_VERSION = "3.2.5";
-const CSS_VERSION = "32-l";
+const APP_VERSION = "3.2.6";
+const CSS_VERSION = "32-m";
 const byId = (id) => document.getElementById(id);
 const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 const IS_IOS = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -2506,26 +2526,36 @@ function playTone(freq, duration, type = 'square') {
     };
 });
 
-/* 音量（Ver 3.2.0）：BGMとSEを別々に0〜5の6段階。初期値は4（これまでと同じ大きさ） */
-const VOL_STEPS = [0, 0.2, 0.45, 0.7, 1, 1.4];
-function loadVolLevel(key) { try { const v = parseInt(localStorage.getItem(key), 10); return (v >= 0 && v <= 5) ? v : 4; } catch (e) { return 4; } }
-let bgmLevel = loadVolLevel('osakana_vol_bgm'), seLevel = loadVolLevel('osakana_vol_se');
+/* 音量（Ver 3.2.6）：BGMとSEを別々に 0〜100 で調整。初期値は80（これまでの「ふつう」と同じ大きさ）
+   保存は osakana_vol2_bgm / osakana_vol2_se。古い6段階(0〜5)の設定は、20倍にして引きつぐ。 */
+function volGain(p) { p = Math.max(0, Math.min(100, p)); return p <= 0 ? 0 : 1.4 * Math.pow(p / 100, 1.5); }   // 80 → 約1.0 ／ 100 → 1.4
+function loadVolLevel(kind) {
+    try {
+        const v2 = localStorage.getItem('osakana_vol2_' + kind);
+        if (v2 !== null && v2 !== '') { const n = parseInt(v2, 10); if (n >= 0 && n <= 100) return n; }
+        const old = parseInt(localStorage.getItem('osakana_vol_' + kind), 10);
+        if (old >= 0 && old <= 5) return old * 20;
+    } catch (e) { }
+    return 80;
+}
+let bgmLevel = loadVolLevel('bgm'), seLevel = loadVolLevel('se');
 let seMaster = null;
 function seOut() {
     if (!seMaster || seMaster.context !== audioCtx) { seMaster = audioCtx.createGain(); seMaster.connect(audioCtx.destination); }
-    seMaster.gain.value = VOL_STEPS[seLevel];
+    seMaster.gain.value = volGain(seLevel);
     return seMaster;
 }
-let BGM_VOL = 0.02 * VOL_STEPS[bgmLevel];
-function setVolLevel(kind, lv) {
-    lv = Math.max(0, Math.min(5, lv | 0));
-    try { localStorage.setItem(kind === 'bgm' ? 'osakana_vol_bgm' : 'osakana_vol_se', String(lv)); } catch (e) {}
+let BGM_VOL = 0.02 * volGain(bgmLevel);
+/* quiet=true：スライダーをドラッグ中など、確認音を鳴らさずに音量だけ変える */
+function setVolLevel(kind, lv, quiet) {
+    lv = Math.max(0, Math.min(100, Math.round(Number(lv)) || 0));
+    try { localStorage.setItem('osakana_vol2_' + (kind === 'bgm' ? 'bgm' : 'se'), String(lv)); } catch (e) {}
     if (kind === 'bgm') {
-        bgmLevel = lv; BGM_VOL = 0.02 * VOL_STEPS[lv];
+        bgmLevel = lv; BGM_VOL = 0.02 * volGain(lv);
         if (bgmWant && bgmTracks[bgmWant]) { initAudio(); bgmFade(bgmWant, BGM_VOL); }
     } else {
-        seLevel = lv; if (seMaster) seMaster.gain.value = VOL_STEPS[lv];
-        if (soundEnabled) { initAudio(); playWaterPlop(); }
+        seLevel = lv; if (seMaster) seMaster.gain.value = volGain(lv);
+        if (!quiet && soundEnabled) { initAudio(); playWaterPlop(); }
     }
     if (typeof refreshVolUI === 'function') refreshVolUI();
 }

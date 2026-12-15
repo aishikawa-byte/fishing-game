@@ -272,11 +272,11 @@
             </div>
             <div class="config-row">
                 <span>BGM音量</span>
-                <div class="vol-seg" id="vol-bgm"></div>
+                <div class="vol-slider" id="vol-bgm"></div>
             </div>
             <div class="config-row">
                 <span>SE音量</span>
-                <div class="vol-seg" id="vol-se"></div>
+                <div class="vol-slider" id="vol-se"></div>
             </div>
 
             <div class="config-row">
@@ -306,11 +306,17 @@
                 <div class="config-row adv-row"><span>画面のゆれ</span><div class="vol-seg adv-seg" id="adv-seg-shake"></div></div>
                 <div class="config-row adv-row"><span>天気エフェクト</span><div class="vol-seg adv-seg" id="adv-seg-weather"></div></div>
                 <div class="adv-note">雨・雪・霧などの演出。OFFにすると軽くなります。</div>
+                <div class="config-row adv-row"><span>レベルアップ画面の早送り</span><div class="vol-seg adv-seg" id="adv-seg-levelTap"></div></div>
+                <div class="adv-note">ONにすると、レベルアップの画面でどこをタップしても閉じて、すぐ次の釣りが始まります。じっくり読みたい人はOFFのままで。</div>
                 <div class="config-row adv-row" style="flex-wrap:wrap; gap:6px;">
-                    <span>バックアップ</span>
+                    <span>セーブファイル</span>
+                    <span><button class="btn" style="background:#1f6a4a; font-size:12px; margin-right:4px;" onclick="advBackupFile()">💾 ファイルに保存</button><button class="btn" style="background:#6a3f1f; font-size:12px;" onclick="advBackupLoadFile()">📂 ファイルから復元</button></span>
+                </div>
+                <div class="config-row adv-row" style="flex-wrap:wrap; gap:6px;">
+                    <span>バックアップコード</span>
                     <span><button class="btn" style="background:#2a4a6a; font-size:12px; margin-right:4px;" onclick="advBackupCopy()">📋 コードをコピー</button><button class="btn" style="background:#4a2a6a; font-size:12px;" onclick="advBackupRestore()">📥 コードから復元</button></span>
                 </div>
-                <div class="adv-note">セーブデータをコードにしてコピーできます。機種変更や、念のための保管に。</div>
+                <div class="adv-note">セーブデータを「ファイル」か「コード」で保管できます。スマホは共有メニューから「ファイルに保存」、パソコンはダウンロードされます。機種変更や、念のための保管に。</div>
                 <div class="config-row adv-row"><span>省電力モード<br><small style="opacity:.7">動き・ゆれ・天気をまとめてOFF</small></span><button class="btn" id="adv-saver-btn" style="font-size:12px;" onclick="advSaverToggle()">省電力モード: OFF</button></div>
                 <div class="config-row adv-row"><span>あそんだ記録</span><button class="btn" style="background:#2a5a4a; font-size:12px;" onclick="openStats()">📊 統計を見る</button></div>
                 <div class="config-row adv-row"><span>不具合の報告<br><small style="opacity:.7">情報をコピー → タイトルの「アンケート」へ</small></span><button class="btn" style="background:#5a4a2a; font-size:12px;" onclick="advBugReport()">🐞 情報をコピー</button></div>
@@ -326,13 +332,17 @@
             <!-- アコーディオン対応のアプデ情報枠 -->
             <div class="update-box">
                 <div class="update-box-header" onclick="toggleUpdateBox()">
-                    <span class="update-box-title">📢 アプデ情報 (Ver 3.2.5)</span>
+                    <span class="update-box-title">📢 アプデ情報 (Ver 3.2.6)</span>
                     <button id="update-toggle-btn" class="update-toggle-btn">＋</button>
                 </div>
                 <div id="update-content" class="update-content" style="display: none;">
-                    ==V3.2.5======<br>
+                    ==V3.2.6======<br>
+                    <b>🌟 追加・変更</b><br>
+                    ・セーブデータを「ファイル」で保存・復元できるように（詳しい設定）。スマホは共有メニューから、パソコンはダウンロードで保存。コードのコピーも、そのまま使えます<br>
+                    ・BGMとSEの音量を、それぞれ0〜100のスライダーで調整できるように（これまでの音量設定は引きつぎます）<br>
+                    ・「レベルアップ画面の早送り」を追加（詳しい設定・はじめはOFF）。ONにすると、どこをタップしても画面が閉じて、すぐ次の釣りが始まります<br>
                     <b>🛠 修正</b><br>
-                    ・最後のエリアをコンプリートした時、エリアの演出と殿堂入りが同時に出てタップできなくなる問題を修正（エリアの演出のあと、数秒たってから殿堂入り）<br>
+                    ・レアガチャの確率表記を修正。黄金郷のエリア解放は「5%」ではなく、約0.5%でした。龍神の竿・神獣の網・ハズレ・ゴールドの確率や金額も、実際の抽選から自動で表示するように<br>
                     <br>
                     ==V3.2.5======<br>
                     <b>🛠 修正・変更</b><br>
@@ -612,6 +622,7 @@
         <div style="font-family: 'Reggae One', cursive; font-size: 32px; color: #ffd700; text-shadow: 3px 3px 0 #8b0000; margin-bottom: 8px;">LEVEL UP!!</div>
         <div id="levelup-text" style="font-size: 20px; color: #fff; font-weight: bold; margin-bottom: 10px;">釣りレベルが 2 に上がった！</div>
         <div id="levelup-unlock-text" style="font-size: 15px; color: #00ffcc; margin-bottom: 20px;">🌊 新エリア「川」が解放されました！</div>
+        <div id="levelup-tap-hint" style="display:none; font-size: 13px; color: #ffe48a; margin: -10px 0 14px;">👆 どこをタップしても、次の釣りへ進みます</div>
         <button class="btn" style="font-size: 18px; padding: 8px 30px;" onclick="closeLevelUpModal()">最高だ！</button>
     </div>
 
