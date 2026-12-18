@@ -306,6 +306,8 @@
                 <div class="config-row adv-row"><span>画面のゆれ</span><div class="vol-seg adv-seg" id="adv-seg-shake"></div></div>
                 <div class="config-row adv-row"><span>天気エフェクト</span><div class="vol-seg adv-seg" id="adv-seg-weather"></div></div>
                 <div class="adv-note">雨・雪・霧などの演出。OFFにすると軽くなります。</div>
+                <div class="config-row adv-row"><span>ゴミ表示の長さ</span><div class="vol-seg adv-seg" id="adv-seg-trashTime"></div></div>
+                <div class="adv-note">ゴミを釣り上げた時の表示が出ている時間です（ふつう約2秒／長め約3秒／ながい約5秒）。次の釣りは、表示が消えてから始まります。</div>
                 <div class="config-row adv-row"><span>レベルアップ画面の早送り</span><div class="vol-seg adv-seg" id="adv-seg-levelTap"></div></div>
                 <div class="adv-note">ONにすると、レベルアップの画面でどこをタップしても閉じて、すぐ次の釣りが始まります。じっくり読みたい人はOFFのままで。</div>
                 <div class="config-row adv-row" style="flex-wrap:wrap; gap:6px;">
@@ -332,10 +334,16 @@
             <!-- アコーディオン対応のアプデ情報枠 -->
             <div class="update-box">
                 <div class="update-box-header" onclick="toggleUpdateBox()">
-                    <span class="update-box-title">📢 アプデ情報 (Ver 3.2.6)</span>
+                    <span class="update-box-title">📢 アプデ情報 (Ver 3.2.7)</span>
                     <button id="update-toggle-btn" class="update-toggle-btn">＋</button>
                 </div>
                 <div id="update-content" class="update-content" style="display: none;">
+                    ==V3.2.7======<br>
+                    <b>🌟 追加・変更</b><br>
+                    ・「ゴミ表示の長さ」を追加（詳しい設定）。ゴミを釣り上げた時の表示を「ふつう／長め／ながい」から選べます<br>
+                    ・釣れた・とった後の「次へ」ボタンを大きくしました<br>
+                    ・結果画面のボタンを、文字つきでわかりやすく：「🏠 メニューへ」「📷 画像を共有」<br>
+                    <br>
                     ==V3.2.6======<br>
                     <b>🌟 追加・変更</b><br>
                     ・セーブデータを「ファイル」で保存・復元できるように（詳しい設定）。スマホは共有メニューから、パソコンはダウンロードで保存。コードのコピーも、そのまま使えます<br>
@@ -649,8 +657,10 @@
         <div id="result-price" style="font-size: 16px; color: #ffd700; font-weight: bold; margin-bottom: 4px;">+0 G 獲得！</div>
         <div id="result-bonus"></div>
         <div id="result-time" style="font-size: 14px; color: #00ffcc; margin-bottom: 15px;">反応速度: 0.000秒</div>
-        <button class="btn" id="next-btn" style="font-size: 16px; padding: 8px 20px;" onclick="closeResult()">次へ進む</button>
-        <button class="btn" id="result-home-btn" style="font-size: 14px; padding: 8px 12px; margin-left: 6px;" onclick="menuFromResult()">🏠</button>
+        <button class="btn" id="next-btn" onclick="closeResult()">次へ進む</button>
+        <div class="result-sub-btns">
+            <button class="btn" id="result-home-btn" onclick="menuFromResult()">🏠 メニューへ</button>
+        </div>
     </div>
 
     <!-- 図鑑 modal -->

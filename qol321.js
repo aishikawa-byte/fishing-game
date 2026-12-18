@@ -232,8 +232,8 @@
         let b = byId('result-share-btn');
         if (!b) {
             const home = byId('result-home-btn'); if (!home || !home.parentNode) return null;
-            b = document.createElement('button'); b.id = 'result-share-btn'; b.className = 'btn'; b.type = 'button'; b.textContent = '📷';
-            b.title = '画像を保存・共有'; b.onclick = (e) => { e.stopPropagation(); shareResultCard(); };
+            b = document.createElement('button'); b.id = 'result-share-btn'; b.className = 'btn'; b.type = 'button'; b.textContent = '📷 画像を共有';
+            b.title = '釣った魚の画像を、保存したり共有したりします'; b.onclick = (e) => { e.stopPropagation(); shareResultCard(); };
             home.parentNode.insertBefore(b, home.nextSibling);
         }
         return b;

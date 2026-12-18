@@ -2395,7 +2395,7 @@ function updateTitleBackground() {
    ---------------------------------------------------
    ・新ステージ／生き物／道具の追加は addons.js を編集してください
    =================================================== */
-const APP_VERSION = "3.2.6";
+const APP_VERSION = "3.2.7";
 const CSS_VERSION = "32-m";
 const byId = (id) => document.getElementById(id);
 const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
@@ -5513,11 +5513,12 @@ const BOTTLE_IMG = 'images/trash/trash_bin.png', CHEST_IMG = 'images/trash/trash
 const emojiSvg = (e) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="72" font-size="64" text-anchor="middle">${e}</text></svg>`);
 function imgEmoji(im, e) { if (im.dataset.fb) return; im.dataset.fb = '1'; im.src = emojiSvg(e); }
 
+const trashMs = () => { let v = 'normal'; try { v = window.advGet('trashTime'); } catch (e) { } return v === 'xlong' ? 5000 : (v === 'long' ? 3200 : 1900); };       // ゴミ表示の長さ（詳しい設定）
 function showTrashPop(it) {
     let el = byId('trash-pop');
     if (!el) { el = document.createElement('div'); el.id = 'trash-pop'; byId('game-container').appendChild(el); }
     el.innerHTML = `<img src="${trashImg(it.k)}" width="76" height="76" alt="" onerror="imgEmoji(this,'${it.emoji}')"><div class="tp-name">🗑 ${it.name}を釣り上げた！</div><div class="tp-say">${it.say}</div><div class="tp-cnt">お掃除 ${playerData.trashCount || 0} こ目</div>`;
-    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    el.classList.remove('on'); void el.offsetWidth; el.style.animationDuration = (trashMs() / 1000) + 's'; el.classList.add('on');
 }
 function hideTrashPop() { const el = byId('trash-pop'); if (el) el.classList.remove('on'); }
 
@@ -5547,7 +5548,7 @@ function haulTrash(force) {
         if (gameState !== 'TRASH') return;
         hideTrashPop();
         startWaiting();
-    }, 1900);
+    }, trashMs());
 }
 
 // 結果ウィンドウで「次へ」「🏠」を少しのあいだ押せなくする

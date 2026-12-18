@@ -14,7 +14,7 @@
    =================================================== */
 (function () {
     const KEY = 'osakana_adv';
-    const DEF = { ts: 'normal', px: 'auto', anim: true, shake: true, weather: true, assist: 'off', colorHelp: false, confirmBuy: true, backupRemind: true, saver: false, levelTap: false };
+    const DEF = { ts: 'normal', px: 'auto', anim: true, shake: true, weather: true, assist: 'off', colorHelp: false, confirmBuy: true, backupRemind: true, saver: false, levelTap: false, trashTime: 'normal' };
     const TS = { small: 0.9, normal: 1, large: 1.12, xl: 1.25 };
     let S = Object.assign({}, DEF);
     try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { }
@@ -238,6 +238,7 @@
         { id: 'colorHelp', label: '色混ぜの色名表示', opts: [[false, 'OFF'], [true, 'ON']], note: '色混ぜゲームで、色の名前も表示します。' },
         { id: 'confirmBuy', label: '高い買い物の確認', opts: [[true, 'ON'], [false, 'OFF']], note: '10,000G以上の買い物の前に確認します。' },
         { id: 'backupRemind', label: 'バックアップのおすすめ', opts: [[true, 'ON'], [false, 'OFF']], note: '7日に1回、そっと声をかけます。' },
+        { id: 'trashTime', label: 'ゴミ表示の長さ', opts: [['normal', 'ふつう'], ['long', '長め'], ['xlong', 'ながい']], note: 'ゴミを釣り上げた時の表示が出ている時間です（ふつう約2秒／長め約3秒／ながい約5秒）。次の釣りは、表示が消えてから始まります。' },
         { id: 'levelTap', label: 'レベルアップ画面の早送り', opts: [[false, 'OFF'], [true, 'ON']], note: 'ONにすると、レベルアップの画面でどこをタップしても閉じて、すぐ次の釣りが始まります。じっくり読みたい人はOFFのままで。' }
     ];
     function seg(row) {

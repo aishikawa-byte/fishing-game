@@ -2676,3 +2676,10 @@ html.lang-en /* 大きい画面では、演出の文字も大きく */
 #first-setup .fs-vol { display: flex; align-items: center; gap: 8px; }
 #first-setup .fs-vol .vol-range { width: 100%; }
 #first-setup .fs-vol .vol-num { width: 2.6em; text-align: right; font-weight: bold; color: #ffe48a; }
+
+/* ===== Ver 3.2.7 結果画面のボタン ===== */
+#result-modal #next-btn { font-size: 22px; padding: 12px 30px; min-width: 190px; border-width: 3px; border-radius: 8px; margin-top: 2px; letter-spacing: 2px; }
+#result-modal .result-sub-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+#result-modal .result-sub-btns .btn { font-size: 14px; padding: 8px 12px; margin: 0; border-radius: 6px; font-weight: bold; }
+#result-modal #result-home-btn { background: #1c5a8a; }
+#result-modal #result-share-btn { background: #1f6a4a; }
